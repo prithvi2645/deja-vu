@@ -457,3 +457,115 @@ textarea.probe:focus { border-color: var(--accent-dim); }
   max-width: 58ch;
   line-height: 1.5;
 }
+
+/* ---------- memory map ---------- */
+.galaxy-wrap {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 40%, #16202C 0%, #0B0F15 68%),
+    var(--bg);
+  height: min(66vh, 620px);
+}
+
+.galaxy { display: block; width: 100%; height: 100%; cursor: grab; }
+.galaxy:active { cursor: grabbing; }
+
+.galaxy-legend {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.galaxy-legend span { display: flex; align-items: center; gap: 6px; }
+.key { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.key.raw { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.key.pattern { background: var(--teal); box-shadow: 0 0 8px var(--teal); }
+.key.faded { background: #6E7A8C; }
+.legend-note { opacity: .75; }
+
+.galaxy-card {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: min(340px, calc(100% - 32px));
+  background: rgba(21, 27, 36, .93);
+  backdrop-filter: blur(9px);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 5px;
+  padding: 15px 16px;
+  animation: cardin .3s cubic-bezier(.2,.7,.3,1);
+}
+@keyframes cardin {
+  from { opacity: 0; transform: translateY(-8px) scale(.97); }
+  to   { opacity: 1; transform: none; }
+}
+.galaxy-card .act { margin-top: 4px; }
+
+/* ---------- depth on the cards ---------- */
+.cards { perspective: 1200px; }
+.card {
+  transition: transform .22s cubic-bezier(.2,.7,.3,1),
+              border-color .22s ease,
+              box-shadow .22s ease;
+  transform-style: preserve-3d;
+}
+.card:hover {
+  transform: translateY(-3px) rotateX(1.6deg);
+  border-color: var(--accent-dim);
+  box-shadow: 0 14px 32px -18px rgba(0,0,0,.9);
+}
+
+.nudge {
+  transform-origin: right center;
+  box-shadow: 0 12px 30px -20px rgba(0,0,0,.9);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .nudge, .galaxy-card { transition: none; animation: none; }
+  .card:hover { transform: none; }
+}
+
+/* ---------- depth and motion ---------- */
+/* The nudge arrives from off-plane rather than sliding flat, so an unprompted
+   interruption reads as something surfacing rather than a list item appearing. */
+.nudge {
+  animation: surface .42s cubic-bezier(.16,.8,.28,1);
+}
+@keyframes surface {
+  from { opacity: 0; transform: perspective(900px) rotateY(-9deg) translateX(26px) scale(.96); }
+  to   { opacity: 1; transform: perspective(900px) rotateY(0) translateX(0) scale(1); }
+}
+
+.page {
+  background:
+    radial-gradient(1100px 520px at 78% -12%, rgba(228,169,74,.055), transparent 62%),
+    radial-gradient(900px 460px at 8% 106%, rgba(76,181,166,.045), transparent 64%);
+}
+
+.topbar {
+  background: linear-gradient(180deg, #19212C 0%, var(--panel) 100%);
+}
+
+.example { transition: transform .18s ease, border-color .18s ease, background .18s ease; }
+.example:hover { transform: translateX(3px); }
+
+.primary { transition: transform .16s ease, filter .16s ease; }
+.primary:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.07); }
+
+.bar > i { box-shadow: 0 0 10px currentColor; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nudge { animation: none; }
+  .example:hover, .primary:hover:not(:disabled) { transform: none; }
+}

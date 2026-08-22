@@ -3,11 +3,13 @@ import { api } from "./api.js";
 import Workbench from "./screens/Workbench.jsx";
 import Capture from "./screens/Capture.jsx";
 import Shelf from "./screens/Shelf.jsx";
+import Constellation from "./screens/Constellation.jsx";
 
 const TABS = [
   ["workbench", "Workbench"],
   ["capture", "Capture"],
   ["shelf", "Memory shelf"],
+  ["map", "Memory map"],
 ];
 
 export default function App() {
@@ -95,6 +97,7 @@ export default function App() {
         {tab === "shelf" && (
           <Shelf memories={memories} onChanged={refresh} loading={loading} />
         )}
+        {tab === "map" && <Constellation memories={memories} />}
       </div>
     </div>
   );
