@@ -47,9 +47,9 @@ and an unrelated one at **0.15** — barely separated. Deja Vu separates them by
 |---|---|
 | **Dual extraction** | One LLM call per capture returns a structural fingerprint — root-cause category, domain, entities, symptom, trigger condition, severity — alongside the vector. |
 | **Write-time triage** | A reusability score decides what is worth keeping at all. One-off typos are rejected, with the reason shown. |
-| **Hybrid retrieval** | `semantic + root-cause + entity-overlap + domain`, gated by confidence. Every hit returns *why* it matched. |
+| **Hybrid retrieval** | `semantic + root-cause + entity-overlap + domain`, damped by confidence. Every hit returns *why* it matched. |
 | **Confidence decay** | Memories fade on a 30-day half-life and strengthen when confirmed. Untouched ones auto-archive. |
-| **Consolidation** | Three or more memories sharing a fingerprint promote into one generalized *pattern memory* — the habit underneath the incidents. |
+| **Consolidation** | Three or more memories sharing a root cause — across languages — promote into one generalized *pattern memory*: the habit underneath the incidents. |
 | **Negative memory** | Failed attempts are stored too: *"you tried A and B, neither worked; C did."* |
 | **Ambient surfacing** | No search box. A debounced probe fires as you type and the nudge comes to you. |
 
@@ -73,7 +73,7 @@ capture ──> fingerprint (LLM, enum-locked) ──> triage ──> SQLite ─
                                                  │           │
                                             rejected         └──> Memcode (async write-through)
                                           with a reason
-probe ────> fingerprint ──> hybrid score × confidence ──> nudge (bar + why)
+probe ────> fingerprint ──> hybrid score, damped by confidence ──> nudge (bar + why)
                                     ▲                         │
                                     └──── confirm / reject ────┘
 ```
@@ -89,6 +89,10 @@ awaited, so a slow ingest queue cannot stall a capture.
 | Vectors | Local hashing vectorizer, Voyage AI behind the same function |
 | Storage | SQLite + numpy brute-force cosine |
 | Durable recall | Memcode Memory API v2 |
+
+Confidence **damps** relevance rather than gating it, scaling it between 0.55 and 1.0. Multiplying
+outright was wrong: once memories aged, the product could no longer reach the surface threshold at
+all, so a 90-day-old memory that matched perfectly was silenced instead of merely quietened.
 
 Retrieval weights are **backend-dependent** (`dejavu/config.py` → `PROFILES`). A neural embedding
 scores a same-cause-different-wording pair around 0.6; the local lexical vectorizer scores that same
