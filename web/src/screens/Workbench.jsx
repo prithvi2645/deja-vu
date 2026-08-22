@@ -6,6 +6,35 @@ import { NudgeSkeleton } from "../components/Bits.jsx";
 const DEBOUNCE_MS = 700;
 const MIN_CHARS = 24;
 
+// Starting points for someone who has not hit a bug in the last five minutes.
+// These are ordinary inputs, not shortcuts: clicking one fills the box and the
+// same debounced probe runs that would run if you had typed it. Each is worded
+// so it shares almost nothing with the memory it should find — which is the
+// whole point, and easy to check by reading both.
+const EXAMPLES = [
+  {
+    label: "A promise that outlived its socket",
+    hint: "JavaScript — should reach a pattern learned from Python and Go",
+    text:
+      "Unhandled rejection: write after end. Promise.all settled but the socket " +
+      "had already been torn down by the timeout handler.",
+  },
+  {
+    label: "Mapping over something that isn't there",
+    hint: "TypeScript",
+    text:
+      "React blew up with 'undefined is not an object' when the list came back " +
+      "empty from the API.",
+  },
+  {
+    label: "A spreadsheet that won't decode",
+    hint: "Python",
+    text:
+      "Reading a spreadsheet export and python throws a decode error on the very " +
+      "first character.",
+  },
+];
+
 // The default screen, and deliberately the one without a search button.
 // You paste a problem; the probe fires on its own and the memory comes to you.
 export default function Workbench({ onChanged }) {
@@ -87,7 +116,8 @@ export default function Workbench({ onChanged }) {
             {!probing && fingerprint && (
               <>
                 <span>
-                  read as <b style={{ color: "var(--accent)" }}>
+                  read as{" "}
+                  <b style={{ color: "var(--accent)" }}>
                     {fingerprint.root_cause_category}
                   </b>{" "}
                   in {fingerprint.domain}
@@ -99,15 +129,33 @@ export default function Workbench({ onChanged }) {
               <span>keep going — {MIN_CHARS - text.trim().length} more characters</span>
             )}
           </div>
+
+          <div className="examples">
+            <span className="label" style={{ marginBottom: 9 }}>
+              Nothing broken right now? Borrow one of these
+            </span>
+            {EXAMPLES.map((ex) => (
+              <button
+                key={ex.label}
+                className="example"
+                onClick={() => setText(ex.text)}
+                title={ex.text}
+              >
+                <span className="example-label">{ex.label}</span>
+                <span className="example-hint">{ex.hint}</span>
+              </button>
+            ))}
+            <p className="examples-note">
+              These fill the box above and nothing else — the same extraction and the
+              same scoring run as on anything you type yourself.
+            </p>
+          </div>
         </div>
 
         <aside className="rail" aria-live="polite">
           {probing && hits.length === 0 && <NudgeSkeleton />}
 
-          {!probing &&
-            hits.map((h) => (
-              <Nudge key={h.id} hit={h} onFeedback={onChanged} />
-            ))}
+          {!probing && hits.map((h) => <Nudge key={h.id} hit={h} onFeedback={onChanged} />)}
 
           {!probing && hits.length === 0 && (
             <div className="rail-empty">

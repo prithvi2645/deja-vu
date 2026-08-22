@@ -78,7 +78,11 @@ different languages and different wordings - that is the whole point of the fiel
 
   async-lifecycle        something was used after its owner closed, cancelled or exited:
                          sessions, connections, contexts, event loops, subscriptions.
-                         Includes promises/futures that settle after teardown.
+                         Includes promises/futures that settle after teardown. The
+                         resource MUST have been alive and then torn down. Never use
+                         this for something that was never reachable in the first
+                         place - a refused connection to the wrong port is config-drift,
+                         not lifecycle.
   race-condition         two things interleaved in an order you did not intend. Use this
                          only when ordering between concurrent actors is the cause.
   resource-leak          something was acquired and NEVER released, and the failure is
@@ -86,7 +90,10 @@ different languages and different wordings - that is the whole point of the fiel
   state-mutation         shared or captured state changed underneath the reader.
   type-coercion          a value silently became another type.
   null-undefined-handling  a missing/absent value was dereferenced or iterated.
-  config-drift           config differs from what the code assumes.
+  config-drift           config disagrees with reality: a port, host, path, or flag
+                         points somewhere the code does not actually live. Connection
+                         refused, 404 on a known route, and 502 from a gateway usually
+                         land here.
   env-mismatch           works in one environment, not another.
   dependency-version     behaviour changed with a library or runtime version.
   auth-scope             credentials present but insufficient, expired, or wrong audience.
