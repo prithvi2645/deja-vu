@@ -12,21 +12,9 @@ working.
 """
 from __future__ import annotations
 
-import json
 from typing import Any
 
-import anthropic
-
-from . import config
-
-_client: anthropic.Anthropic | None = None
-
-
-def _get_client() -> anthropic.Anthropic:
-    global _client
-    if _client is None:
-        _client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY or None)
-    return _client
+from . import config, llm
 
 
 FINGERPRINT_SCHEMA: dict[str, Any] = {
@@ -109,22 +97,7 @@ def extract(*, context: str, error_text: str, resolution: str = "",
         joined = "\n".join(f"- {a}" for a in failed_attempts)
         parts.append(f"<failed_attempts>\n{joined}\n</failed_attempts>")
 
-    response = _get_client().messages.create(
-        model=config.MODEL,
-        max_tokens=8000,
-        system=_SYSTEM,
-        output_config={
-            "effort": "low",
-            "format": {"type": "json_schema", "schema": FINGERPRINT_SCHEMA},
-        },
-        messages=[{"role": "user", "content": "\n\n".join(parts)}],
-    )
-
-    if response.stop_reason == "refusal":
-        raise RuntimeError("Fingerprint extraction refused by safety classifier.")
-
-    text = next(b.text for b in response.content if b.type == "text")
-    data = json.loads(text)
+    data = llm.structured(_SYSTEM, "\n\n".join(parts), FINGERPRINT_SCHEMA)
 
     # Structured outputs cannot express numeric bounds, so clamp here.
     data["reusability"] = max(0.0, min(1.0, float(data["reusability"])))
