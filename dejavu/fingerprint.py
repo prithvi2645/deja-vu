@@ -72,6 +72,30 @@ FINGERPRINT_SCHEMA: dict[str, Any] = {
     "additionalProperties": False,
 }
 
+_CATEGORY_GUIDE = """Choose root_cause_category by the MECHANISM that produced the failure,
+never by the surface symptom or the language. The same category must be reachable from
+different languages and different wordings - that is the whole point of the field.
+
+  async-lifecycle        something was used after its owner closed, cancelled or exited:
+                         sessions, connections, contexts, event loops, subscriptions.
+                         Includes promises/futures that settle after teardown.
+  race-condition         two things interleaved in an order you did not intend. Use this
+                         only when ordering between concurrent actors is the cause.
+  resource-leak          something was acquired and NEVER released, and the failure is
+                         exhaustion (fds, memory, pool slots). Not for use-after-close.
+  state-mutation         shared or captured state changed underneath the reader.
+  type-coercion          a value silently became another type.
+  null-undefined-handling  a missing/absent value was dereferenced or iterated.
+  config-drift           config differs from what the code assumes.
+  env-mismatch           works in one environment, not another.
+  dependency-version     behaviour changed with a library or runtime version.
+  auth-scope             credentials present but insufficient, expired, or wrong audience.
+  off-by-one             boundary or index arithmetic.
+  encoding-serialization encoding, escaping, or (de)serialization mismatch.
+  api-contract-mismatch  caller and callee disagree on shape, field, or status.
+  build-toolchain        compilation, bundling, packaging, or path resolution.
+  other                  genuinely none of the above. Prefer a real category over this."""
+
 _SYSTEM = """You extract structural fingerprints of software mistakes for a memory system.
 
 Your job is to describe the SHAPE of the problem, not its wording. Two bugs that share a
@@ -80,7 +104,9 @@ languages, libraries, and phrasings. Two bugs that merely sound alike must not.
 
 Be strict about reusability. A memory system that remembers everything is a system that
 surfaces noise. Typos, one-line slips, and environment flukes are not worth remembering;
-say so plainly in reusability_reason."""
+say so plainly in reusability_reason.
+
+""" + _CATEGORY_GUIDE
 
 
 def extract(*, context: str, error_text: str, resolution: str = "",

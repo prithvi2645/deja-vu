@@ -35,12 +35,22 @@ DOMAINS = [
 GENERALITY = ["one-off", "recurring", "structural"]
 
 # --- Retrieval -----------------------------------------------------------
-W_SEMANTIC = 0.45
-W_ROOT_CAUSE = 0.25
-W_ENTITIES = 0.20
-W_DOMAIN = 0.10
+# Two weight profiles, because the semantic term means different things depending
+# on what produced the vector. A neural embedding scores a same-cause-different-
+# wording pair around 0.5-0.7; the lexical vectorizer scores that same pair near
+# zero, since the two bugs genuinely share no words. Reusing one profile across
+# both would silently make cross-language recall impossible on the local backend.
+PROFILES = {
+    "voyage": {
+        "semantic": 0.45, "root_cause": 0.25, "entities": 0.20, "domain": 0.10,
+        "surface_threshold": 0.62,
+    },
+    "lexical": {
+        "semantic": 0.15, "root_cause": 0.42, "entities": 0.30, "domain": 0.13,
+        "surface_threshold": 0.40,
+    },
+}
 
-SURFACE_THRESHOLD = 0.62      # freeze this before the demo; do not tune live
 KEEP_THRESHOLD = 0.35         # reusability below this -> not worth remembering
 
 # --- Confidence decay ----------------------------------------------------

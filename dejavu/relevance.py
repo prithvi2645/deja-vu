@@ -21,7 +21,7 @@ from typing import Any
 import numpy as np
 
 from . import config
-from .embeddings import cosine
+from .embeddings import backend, cosine
 from .store import Memory, MemoryStore
 
 _LAMBDA = math.log(2) / config.HALF_LIFE_DAYS
@@ -119,10 +119,11 @@ def relevance(query_fp: dict[str, Any], query_emb: np.ndarray,
     if same_domain and not same_cause:
         reasons.append("same domain: " + str(m_fp.get("domain")))
 
-    base = (config.W_SEMANTIC * sem
-            + config.W_ROOT_CAUSE * (1.0 if same_cause else 0.0)
-            + config.W_ENTITIES * ent_score
-            + config.W_DOMAIN * (1.0 if same_domain else 0.0))
+    w = config.PROFILES[backend()]
+    base = (w["semantic"] * sem
+            + w["root_cause"] * (1.0 if same_cause else 0.0)
+            + w["entities"] * ent_score
+            + w["domain"] * (1.0 if same_domain else 0.0))
 
     conf = current_confidence(mem, now)
     if sem >= 0.75 and not reasons:
@@ -139,7 +140,8 @@ def search(store: MemoryStore, query_fp: dict[str, Any], query_emb: np.ndarray,
     A pattern memory suppresses its own children so the user sees one generalized
     lesson rather than four near-duplicate incidents.
     """
-    thr = config.SURFACE_THRESHOLD if threshold is None else threshold
+    thr = (config.PROFILES[backend()]["surface_threshold"]
+           if threshold is None else threshold)
     hits = [relevance(query_fp, query_emb, m) for m in store.all()]
     hits = [h for h in hits if h.score >= thr]
     hits.sort(key=lambda h: h.score, reverse=True)
