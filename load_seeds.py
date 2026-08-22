@@ -1,14 +1,14 @@
 """Load seeds.json into the store, ageing them so the shelf looks lived-in.
 
-Run once before the demo:
+Populate a store with example memories:
 
     python load_seeds.py            # fresh database
     python load_seeds.py --keep     # add to whatever is already there
 
 Every seed goes through the real capture path — the same fingerprint extraction and
-the same triage the UI uses — so nothing in the demo is staged. The typo in the seed
-file is deliberate: it should be rejected, and you want that visible on the shelf's
-counters before you ever open your mouth.
+the same triage the UI uses. Nothing here is inserted directly into the database.
+The typo in the seed file is deliberate: triage should reject it, which is the
+simplest way to check that the write-time filter is actually running.
 """
 from __future__ import annotations
 
@@ -59,9 +59,10 @@ def main() -> int:
             print(f"{i:2d}. rejected {fp['reusability']:.2f}  {fp['title'][:52]}")
             continue
 
-        # Spread the seeds across the last few months so the shelf shows a real
-        # spread of confidence rather than a wall of 1.00.
-        age_days = random.uniform(2, 70)
+        # Spread the seeds over about a month so the shelf shows a real range of
+        # confidence rather than a wall of 1.00 - but not so far back that decay
+        # leaves everything faded before the store has been used at all.
+        age_days = random.uniform(1, 34)
         stamp = time.time() - age_days * 86400
 
         store.add(Memory(

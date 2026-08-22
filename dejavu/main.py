@@ -1,9 +1,10 @@
 """Deja Vu HTTP API.
 
-Eight endpoints. Seven are the product; `/debug/advance-time` exists because a
-30-day half-life is invisible inside a six-minute demo.
+Eight endpoints. Seven are the product; `/debug/advance-time` is a development
+utility - a 30-day half-life is impossible to observe in a short session, so the
+engine exposes a way to fast-forward the clock and watch decay actually happen.
 
-The capture path is synchronous and entirely local, so the demo never waits on the
+The capture path is synchronous and entirely local, so a capture never waits on the
 network. The Memcode write-through runs in a background task and is fire-and-forget
 by design: its ingest queue can run 40 seconds, which is fine for durable recall
 and fatal on a critical path.
@@ -207,7 +208,7 @@ def reject(memory_id: str) -> dict[str, Any]:
 
 @app.post("/debug/advance-time")
 def advance_time(days: float = 45.0) -> dict[str, Any]:
-    """Demo only: age every memory so decay and auto-archiving become visible."""
+    """Development utility: age every memory so decay and archiving can be observed."""
     store.shift_time(days)
     archived = relevance.sweep_archive(store)
     return {"advanced_days": days, "archived": archived,

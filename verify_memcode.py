@@ -1,7 +1,7 @@
 """One-shot check that MEMCODE_MEMORY_KEY works, and how slow ingest really is.
 
-The async ingest is the one genuine demo risk in the Memcode integration, so this
-measures it rather than assuming.
+Ingest is asynchronous and its queue latency drives an architectural decision, so
+this measures it rather than assuming.
 """
 import time
 from dotenv import load_dotenv
@@ -36,7 +36,7 @@ elapsed = time.time() - t0
 print(f"   job {job_id} - settled={settled} in {elapsed:.1f}s")
 if not settled:
     print("   WARNING: still queued. Capture is eventually-consistent;")
-    print("            do not capture-then-immediately-probe in the demo.")
+    print("            reads immediately after a write may miss it.")
 
 print()
 print("3. searching for it by DIFFERENT wording ...")

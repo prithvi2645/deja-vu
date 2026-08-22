@@ -46,8 +46,8 @@ export function Spinner() {
   return <span className="spin" aria-label="working" />;
 }
 
-// Shown the instant a probe fires, before the response lands. Perceived speed
-// matters more than actual speed when a judge is watching.
+// Shown the instant a probe fires, before the response lands, so the panel never
+// sits empty while the fingerprint is being extracted.
 export function NudgeSkeleton() {
   return (
     <div className="skeleton" aria-hidden="true">

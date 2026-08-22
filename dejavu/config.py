@@ -8,7 +8,6 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 VOYAGE_API_KEY = os.getenv("VOYAGE_API_KEY", "")
-DEMO_OFFLINE = os.getenv("DEMO_OFFLINE", "0") == "1"
 
 MODEL = "claude-opus-5"
 EMBED_MODEL = "voyage-3.5-lite"
@@ -43,15 +42,23 @@ GENERALITY = ["one-off", "recurring", "structural"]
 PROFILES = {
     "voyage": {
         "semantic": 0.45, "root_cause": 0.25, "entities": 0.20, "domain": 0.10,
-        "surface_threshold": 0.62,
+        "surface_threshold": 0.62, "cluster_cohesion": 0.45,
     },
     "lexical": {
         "semantic": 0.15, "root_cause": 0.42, "entities": 0.30, "domain": 0.13,
-        "surface_threshold": 0.40,
+        "surface_threshold": 0.40, "cluster_cohesion": 0.02,
     },
 }
 
 KEEP_THRESHOLD = 0.35         # reusability below this -> not worth remembering
+
+# How much a memory's confidence is allowed to suppress its relevance.
+# Multiplying relevance by confidence outright was wrong: once memories aged, the
+# product could no longer reach the surface threshold at all, so a 90-day-old
+# memory that matched perfectly was silenced rather than merely quietened. Decay
+# should change how loudly a memory speaks, not whether it may speak. Confidence
+# now scales relevance between CONFIDENCE_WEIGHT_FLOOR and 1.0.
+CONFIDENCE_WEIGHT_FLOOR = 0.55
 
 # --- Confidence decay ----------------------------------------------------
 HALF_LIFE_DAYS = 30.0
@@ -62,4 +69,3 @@ CONFIDENCE_MIN = 0.05
 
 # --- Consolidation -------------------------------------------------------
 CLUSTER_MIN_SIZE = 3
-CLUSTER_MIN_COHESION = 0.70

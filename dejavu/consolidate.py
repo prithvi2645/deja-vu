@@ -13,7 +13,7 @@ from typing import Any
 import numpy as np
 
 from . import config, llm
-from .embeddings import cosine, embed_memory
+from .embeddings import backend, cosine, embed_memory
 from .store import Memory, MemoryStore
 
 _SYSTEM = """You write generalized lessons from repeated software mistakes.
@@ -40,19 +40,28 @@ _SCHEMA = {
 
 def find_clusters(store: MemoryStore) -> list[list[Memory]]:
     """Groups of raw memories sharing a fingerprint and sitting close in vector space."""
-    groups: dict[tuple[str, str], list[Memory]] = {}
+    # Group by root cause ALONE, not by (root cause, domain). Three
+    # async-lifecycle bugs in Python, JavaScript and Go are the same habit wearing
+    # three different syntaxes - splitting them by language would hide exactly the
+    # pattern this system exists to find.
+    groups: dict[str, list[Memory]] = {}
     for m in store.active_raw():
-        fp = m.fingerprint
-        key = (fp.get("root_cause_category", "other"), fp.get("domain", "other"))
+        key = m.fingerprint.get("root_cause_category", "other")
+        if key == "other":
+            continue                      # a catch-all bucket is not a pattern
         groups.setdefault(key, []).append(m)
 
     out: list[list[Memory]] = []
     for members in groups.values():
         if len(members) < config.CLUSTER_MIN_SIZE:
             continue
+        # Cohesion is checked against the active profile: a lexical vector scores a
+        # cross-language pair near zero, so a threshold tuned for neural embeddings
+        # would make cross-language consolidation impossible.
+        floor = config.PROFILES[backend()]["cluster_cohesion"]
         sims = [cosine(a.embedding, b.embedding)
                 for i, a in enumerate(members) for b in members[i + 1:]]
-        if sims and float(np.mean(sims)) >= config.CLUSTER_MIN_COHESION:
+        if sims and float(np.mean(sims)) >= floor:
             out.append(members)
     return out
 
@@ -67,8 +76,9 @@ def promote(store: MemoryStore, members: list[Memory]) -> Memory:
 
     first = members[0].fingerprint
     entities = sorted({e for m in members for e in m.fingerprint.get("entities", [])})[:6]
+    domains = {m.fingerprint.get("domain", "other") for m in members}
     fingerprint: dict[str, Any] = {
-        "domain": first.get("domain", "other"),
+        "domain": first.get("domain", "other") if len(domains) == 1 else "multi",
         "root_cause_category": first.get("root_cause_category", "other"),
         "entities": entities,
         "symptom": f"recurring {first.get('root_cause_category', 'issue')}",

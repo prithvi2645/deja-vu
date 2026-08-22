@@ -47,9 +47,9 @@ and an unrelated one at **0.15** — barely separated. Deja Vu separates them by
 |---|---|
 | **Dual extraction** | One LLM call per capture returns a structural fingerprint — root-cause category, domain, entities, symptom, trigger condition, severity — alongside the vector. |
 | **Write-time triage** | A reusability score decides what is worth keeping at all. One-off typos are rejected, with the reason shown. |
-| **Hybrid retrieval** | `semantic + root-cause + entity-overlap + domain`, gated by confidence. Every hit returns *why* it matched. |
+| **Hybrid retrieval** | `semantic + root-cause + entity-overlap + domain`, damped by confidence. Every hit returns *why* it matched. |
 | **Confidence decay** | Memories fade on a 30-day half-life and strengthen when confirmed. Untouched ones auto-archive. |
-| **Consolidation** | Three or more memories sharing a fingerprint promote into one generalized *pattern memory* — the habit underneath the incidents. |
+| **Consolidation** | Three or more memories sharing a root cause — across languages — promote into one generalized *pattern memory*: the habit underneath the incidents. |
 | **Negative memory** | Failed attempts are stored too: *"you tried A and B, neither worked; C did."* |
 | **Ambient surfacing** | No search box. A debounced probe fires as you type and the nudge comes to you. |
 
@@ -73,7 +73,7 @@ capture ──> fingerprint (LLM, enum-locked) ──> triage ──> SQLite ─
                                                  │           │
                                             rejected         └──> Memcode (async write-through)
                                           with a reason
-probe ────> fingerprint ──> hybrid score × confidence ──> nudge (bar + why)
+probe ────> fingerprint ──> hybrid score, damped by confidence ──> nudge (bar + why)
                                     ▲                         │
                                     └──── confirm / reject ────┘
 ```
@@ -90,12 +90,39 @@ awaited, so a slow ingest queue cannot stall a capture.
 | Storage | SQLite + numpy brute-force cosine |
 | Durable recall | Memcode Memory API v2 |
 
+Confidence **damps** relevance rather than gating it, scaling it between 0.55 and 1.0. Multiplying
+outright was wrong: once memories aged, the product could no longer reach the surface threshold at
+all, so a 90-day-old memory that matched perfectly was silenced instead of merely quietened.
+
 Retrieval weights are **backend-dependent** (`dejavu/config.py` → `PROFILES`). A neural embedding
 scores a same-cause-different-wording pair around 0.6; the local lexical vectorizer scores that same
 pair near zero, because the two bugs genuinely share no words. A single weight profile across both
 would make cross-language recall impossible.
 
 ---
+
+## The interface
+
+Four screens, on top of the eight endpoints.
+
+**Workbench** is the default, and deliberately the one with no search button. A debounced probe
+fires as you type; if a stored memory matches closely enough, a nudge arrives on its own with a
+confidence bar and a line naming which fingerprint fields matched. Three one-click examples sit
+underneath for anyone who has not hit a bug in the last five minutes — they fill the box and
+nothing else, so the same extraction and scoring run as on typed input.
+
+**Capture** shows its working: after saving, the extracted fingerprint and the triage verdict
+appear, including when a memory is *refused* and why.
+
+**Memory shelf** lists everything with live confidence. Pattern memories are styled apart and
+expand to the incidents they absorbed; archived memories stay visible but dimmed, because a memory
+having faded is itself worth seeing.
+
+**Memory map** renders the whole store as a rotatable 3D constellation. Nothing there is
+decorative — position places a memory in the cluster of its root cause, size is reusability,
+brightness is confidence, colour separates incidents from patterns, and links join a pattern to
+what it absorbed. It is drawn with a hand-rolled perspective projection on a 2D canvas, so it adds
+no dependencies.
 
 ## Running it
 
@@ -120,7 +147,29 @@ extraction. Vectors fall back to the local backend, so the system runs with the 
 ```bash
 python test_engine.py         # retrieval discrimination + decay, no API key needed
 python test_extract.py        # live fingerprint extraction and triage
+python test_flow.py           # end-to-end walk against a running engine
 python verify_memcode.py      # Memcode connectivity and ingest latency
+```
+
+`test_flow.py` is the one that matters most: it exercises the pieces in the order a person actually
+uses them, which is where the interactions between decay, consolidation and retrieval show up. A
+representative run against a seeded store:
+
+```
+a cross-language query reaches a memory it shares no wording with
+  read as async-lifecycle / javascript
+  top: 0.461  Using resource after shutdown during background job drain
+  why: ['same root cause: async-lifecycle']
+  PASS  matched on root cause, not wording - semantic similarity was only 0.272
+
+decay fades memories, and a strong match still surfaces afterwards
+  archived by the sweep: 5
+  confidence now spans 0.17 to 0.25
+  PASS  a faded memory can still surface - 0.479 at confidence 0.22
+
+consolidation produced a cross-language pattern
+  "Premature resource closure amid concurrent usage"
+    absorbed 3 incidents across ['go', 'javascript', 'python']
 ```
 
 ## API
