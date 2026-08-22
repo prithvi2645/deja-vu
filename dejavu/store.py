@@ -1,7 +1,7 @@
 """SQLite persistence.
 
 Brute-force cosine over a few hundred memories is sub-millisecond in numpy, so a
-vector database buys nothing at demo scale and costs setup risk. Everything goes
+vector database buys nothing at this scale and costs setup risk. Everything goes
 through this class, which keeps the door open to pgvector or Chroma later without
 touching callers.
 """
@@ -101,9 +101,9 @@ class MemoryStore:
         self.conn.commit()
 
     def shift_time(self, days: float) -> int:
-        """Demo-only time machine: age every memory by `days`.
+        """Fast-forward the clock: age every memory by `days`.
 
-        Decay is invisible inside a six-minute demo otherwise.
+        A 30-day half-life cannot be observed in a short session otherwise.
         """
         delta = days * 86400
         cur = self.conn.execute(

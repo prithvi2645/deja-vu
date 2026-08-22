@@ -8,8 +8,8 @@ confidence to attach to it.
 Two API facts shape this client:
 
 - **Ingest is asynchronous.** It returns a job id and a status URL; a memory is not
-  immediately searchable. `ingest_and_wait` polls so capture can behave synchronously
-  where the demo needs it to.
+  immediately searchable. `ingest_and_wait` polls so callers that need
+  read-after-write can opt into blocking.
 - **`metadata` is returned but is not a documented ingest input.** The fingerprint is
   therefore folded into the ingested text itself, so it survives the round trip and can
   be recovered from search results.
@@ -97,8 +97,8 @@ def ingest_and_wait(title: str, error_text: str, resolution: str,
     """Ingest and block until the job leaves the queue.
 
     Returns (job_id, settled). `settled=False` means the job is still processing —
-    the capture is accepted but not yet searchable, which matters if the demo
-    captures and immediately probes.
+    the capture is accepted but not yet searchable, which matters for any
+    caller that writes then immediately reads.
     """
     job_id, status_url = ingest(title, error_text, resolution, fingerprint)
     if status_url and status_url.startswith("/"):

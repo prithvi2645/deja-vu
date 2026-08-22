@@ -3,8 +3,8 @@ import { api } from "../api.js";
 import { ConfidenceBar, Chips } from "../components/Bits.jsx";
 
 // Every memory, with its confidence live. Pattern memories look different and
-// name the incidents they absorbed; archived ones stay visible but greyed, because
-// "this faded away" is information the judges asked us to show.
+// name the incidents they absorbed. Archived memories stay visible but greyed:
+// a memory having faded is itself worth seeing, not something to hide.
 export default function Shelf({ memories, onChanged, loading }) {
   const [showArchived, setShowArchived] = useState(true);
   const [editing, setEditing] = useState(null);

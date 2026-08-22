@@ -1,14 +1,14 @@
 """Load seeds.json into the store, ageing them so the shelf looks lived-in.
 
-Run once before the demo:
+Populate a store with example memories:
 
     python load_seeds.py            # fresh database
     python load_seeds.py --keep     # add to whatever is already there
 
 Every seed goes through the real capture path — the same fingerprint extraction and
-the same triage the UI uses — so nothing in the demo is staged. The typo in the seed
-file is deliberate: it should be rejected, and you want that visible on the shelf's
-counters before you ever open your mouth.
+the same triage the UI uses. Nothing here is inserted directly into the database.
+The typo in the seed file is deliberate: triage should reject it, which is the
+simplest way to check that the write-time filter is actually running.
 """
 from __future__ import annotations
 

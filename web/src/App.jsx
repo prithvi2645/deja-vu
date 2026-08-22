@@ -33,8 +33,8 @@ export default function App() {
     refresh();
   }, [refresh]);
 
-  // Decay on a 30-day half-life is invisible inside a six-minute demo, so the
-  // engine exposes a time machine and this button drives it.
+  // A 30-day half-life cannot be observed in a short session, so the engine exposes
+  // a way to fast-forward the clock and this button drives it.
   async function advance() {
     setAdvancing(true);
     try {
