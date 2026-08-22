@@ -35,4 +35,5 @@ export const api = {
   reject: (id) => call(`/memories/${id}/reject`, { method: "POST" }),
   advanceTime: (days) =>
     call(`/debug/advance-time?days=${days}`, { method: "POST" }),
+  restore: () => call("/debug/restore", { method: "POST" }),
 };

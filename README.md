@@ -189,6 +189,20 @@ consolidation produced a cross-language pattern
 | `POST` | `/probe` | the ambient hook — error in, scored hits with reasons out |
 | `POST` | `/memories/{id}/confirm` | reinforce: boost confidence, reset the decay clock |
 | `POST` | `/memories/{id}/reject` | weaken, archive if it drops through the floor |
+| `POST` | `/debug/advance-time` | fast-forward the clock so a 30-day half-life can be observed |
+| `POST` | `/debug/restore` | undo the above: full confidence, nothing archived |
+
+## Operational notes
+
+`uvicorn --reload` runs its worker through `multiprocessing`, so a process matching only `uvicorn`
+is not the one holding the database. If `load_seeds.py` fails with `WinError 32`, an orphaned
+`python.exe` running `multiprocessing.spawn` still has `dejavu.db` open — stop that one too. The
+same orphan will keep serving stale configuration after an edit, which looks like a change that
+did not take effect.
+
+Fast-forwarding the clock is destructive in one direction: the sweep archives whatever falls
+through the confidence floor. `POST /debug/restore` puts it back, and the interface exposes it as a
+**restore** button that appears once the clock has been advanced.
 
 ## Notes on the Memcode integration
 

@@ -18,6 +18,7 @@ export default function App() {
   const [memories, setMemories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [advancing, setAdvancing] = useState(false);
+  const [aged, setAged] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -42,7 +43,21 @@ export default function App() {
     try {
       await api.advanceTime(45);
       await refresh();
+      setAged(true);
       setTab("shelf");
+    } finally {
+      setAdvancing(false);
+    }
+  }
+
+  // Fast-forwarding is one-way and the sweep archives what falls through the
+  // floor, so without a way back the only recovery is re-seeding from a terminal.
+  async function restore() {
+    setAdvancing(true);
+    try {
+      await api.restore();
+      await refresh();
+      setAged(false);
     } finally {
       setAdvancing(false);
     }
@@ -79,8 +94,13 @@ export default function App() {
               </span>
               <span>{health.memories} memories</span>
               <button className="timebtn" onClick={advance} disabled={advancing}>
-                {advancing ? "ageing…" : "advance 45 days"}
+                {advancing ? "working…" : "advance 45 days"}
               </button>
+              {aged && (
+                <button className="timebtn" onClick={restore} disabled={advancing}>
+                  restore
+                </button>
+              )}
             </>
           ) : (
             <span>

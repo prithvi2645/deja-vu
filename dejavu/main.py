@@ -223,6 +223,24 @@ def reject(memory_id: str) -> dict[str, Any]:
             "archived": after < config.ARCHIVE_FLOOR}
 
 
+@app.post("/debug/restore")
+def restore() -> dict[str, Any]:
+    """Development utility: undo the effects of fast-forwarding the clock.
+
+    `/debug/advance-time` is one-way — it ages memories and the sweep archives
+    whatever falls through the floor. Without this, the only way back is to drop
+    the database and re-seed from a terminal, which is a poor place to find
+    yourself mid-conversation. Restores full confidence and un-archives.
+    """
+    now = time.time()
+    restored = 0
+    for m in store.all(include_archived=True):
+        store.update(m.id, confidence=1.0, reinforced_at=now, archived=0)
+        restored += 1
+    return {"restored": restored,
+            "memories": [_view(m) for m in store.all(include_archived=True)]}
+
+
 @app.post("/debug/advance-time")
 def advance_time(days: float = 45.0) -> dict[str, Any]:
     """Development utility: age every memory so decay and archiving can be observed."""
