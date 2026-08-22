@@ -1,0 +1,101 @@
+import { useCallback, useEffect, useState } from "react";
+import { api } from "./api.js";
+import Workbench from "./screens/Workbench.jsx";
+import Capture from "./screens/Capture.jsx";
+import Shelf from "./screens/Shelf.jsx";
+
+const TABS = [
+  ["workbench", "Workbench"],
+  ["capture", "Capture"],
+  ["shelf", "Memory shelf"],
+];
+
+export default function App() {
+  const [tab, setTab] = useState("workbench");
+  const [health, setHealth] = useState(null);
+  const [memories, setMemories] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [advancing, setAdvancing] = useState(false);
+
+  const refresh = useCallback(async () => {
+    try {
+      const [h, list] = await Promise.all([api.health(), api.list(true)]);
+      setHealth(h);
+      setMemories(list.memories || []);
+    } catch {
+      setHealth(null);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  // Decay on a 30-day half-life is invisible inside a six-minute demo, so the
+  // engine exposes a time machine and this button drives it.
+  async function advance() {
+    setAdvancing(true);
+    try {
+      await api.advanceTime(45);
+      await refresh();
+      setTab("shelf");
+    } finally {
+      setAdvancing(false);
+    }
+  }
+
+  return (
+    <div className="shell">
+      <header className="topbar">
+        <div className="brand">
+          Deja<span>Vu</span>
+        </div>
+
+        <nav className="tabs">
+          {TABS.map(([key, label]) => (
+            <button
+              key={key}
+              className={"tab" + (tab === key ? " on" : "")}
+              onClick={() => setTab(key)}
+              aria-current={tab === key ? "page" : undefined}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="spacer" />
+
+        <div className="statusline">
+          {health ? (
+            <>
+              <span>
+                <i className="dot up" />
+                {health.llm_provider} · {health.embedding_backend}
+              </span>
+              <span>{health.memories} memories</span>
+              <button className="timebtn" onClick={advance} disabled={advancing}>
+                {advancing ? "ageing…" : "advance 45 days"}
+              </button>
+            </>
+          ) : (
+            <span>
+              <i className="dot down" />
+              engine offline — start uvicorn
+            </span>
+          )}
+        </div>
+      </header>
+
+      <div className="page">
+        {tab === "workbench" && <Workbench onChanged={refresh} />}
+        {tab === "capture" && <Capture onChanged={refresh} />}
+        {tab === "shelf" && (
+          <Shelf memories={memories} onChanged={refresh} loading={loading} />
+        )}
+      </div>
+    </div>
+  );
+}

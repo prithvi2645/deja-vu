@@ -9,3 +9,7 @@ node_modules/
 dist/
 .DS_Store
 .vite/
+
+# Internal working docs - not for the public repo
+BUILD-PLAN.md
+Deja-Vu-Briefing.docx

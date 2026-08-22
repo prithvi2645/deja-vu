@@ -2,50 +2,142 @@
 
 **You've been here before. Now it tells you.**
 
-Deja Vu is a memory layer for the mistakes you've already solved. It captures a bug, its context and its
-fix; extracts a *structural fingerprint* of the underlying problem; and then — without being asked —
-surfaces the relevant memory the moment you hit something with the same shape.
+Deja Vu is a memory layer for the mistakes you have already solved. It captures a bug, its context
+and its fix; extracts a *structural fingerprint* of the underlying problem; and then — without being
+asked — surfaces the relevant memory the moment you hit something with the same shape.
 
-Built for problem statement #6, *Mistake-Memo AI — Learn From Your Past Mistakes*.
+Built for **DevCrest Buildathon '26**, problem statement 6: *Mistake-Memo AI — Learn From Your Past
+Mistakes*.
 
 ---
 
-## Why not just embed the text and search it?
+## The problem with the obvious build
 
-That's the obvious build, and it breaks in two directions:
+The natural approach is: embed the mistake text, run cosine similarity, show the top matches. It
+demos fine and it breaks in two directions.
 
-- **False negatives.** Two bugs with the same root cause but different wording — a Python `asyncio`
-  race and a JS `Promise.all` race — share no surface text, so they never match.
-- **False positives.** Two bugs with similar wording but different causes — `connection refused` from
-  a wrong port vs. from a dead container — match strongly and wrongly.
+**False negatives.** Two bugs with the same root cause but different wording — a Python `asyncio`
+race and a JavaScript `Promise.all` race — share almost no surface text, so they never match.
 
-Cosine similarity models *text*. Deja Vu models *problem structure*.
+**False positives.** Two bugs with similar wording but different causes — `connection refused` from
+a wrong port versus from a dead container — match strongly and wrongly.
+
+Cosine similarity models **text**. Deja Vu models **problem structure**.
+
+### This is measurable, not rhetorical
+
+`test_engine.py` runs with no API key and asserts the claim:
+
+```
+TEST 1  structural match vs. closer-worded decoy
+  async-python   score=0.587  cosine=0.600  ['same root cause: async-lifecycle', 'shared: gather']
+  config-decoy   score=0.349  cosine=0.775  ['closely worded']
+
+  the decoy has the HIGHER raw cosine (0.775) and still loses.
+```
+
+The same query run against a production semantic-memory API scores the correct memory at **0.29**
+and an unrelated one at **0.15** — barely separated. Deja Vu separates them by 20×.
+
+---
 
 ## How it works
 
 | Stage | What happens |
 |---|---|
-| **Dual extraction** | Every capture produces an embedding **and** a structured fingerprint: root-cause category (closed enum), domain, entities, symptom, trigger condition, severity. |
-| **Write-time triage** | A reusability score decides what's worth remembering at all. One-off typos are rejected, out loud. |
-| **Hybrid retrieval** | `0.45·semantic + 0.25·root-cause + 0.20·entities + 0.10·domain`, gated by confidence. Every hit explains *why* it matched. |
+| **Dual extraction** | One LLM call per capture returns a structural fingerprint — root-cause category, domain, entities, symptom, trigger condition, severity — alongside the vector. |
+| **Write-time triage** | A reusability score decides what is worth keeping at all. One-off typos are rejected, with the reason shown. |
+| **Hybrid retrieval** | `semantic + root-cause + entity-overlap + domain`, gated by confidence. Every hit returns *why* it matched. |
 | **Confidence decay** | Memories fade on a 30-day half-life and strengthen when confirmed. Untouched ones auto-archive. |
-| **Consolidation** | Three or more memories on the same fingerprint get promoted into one generalized *pattern memory* — the habit underneath the incidents. |
-| **Negative memory** | Failed fix attempts are stored too: *"you tried A and B, neither worked; C did."* |
-| **Ambient surfacing** | No search box. Paste an error, and the nudge comes to you. |
+| **Consolidation** | Three or more memories sharing a fingerprint promote into one generalized *pattern memory* — the habit underneath the incidents. |
+| **Negative memory** | Failed attempts are stored too: *"you tried A and B, neither worked; C did."* |
+| **Ambient surfacing** | No search box. A debounced probe fires as you type and the nudge comes to you. |
 
-These map directly onto the problem statement's advanced challenge — *what* is worth remembering,
-*when* a memory is relevant, and *how confidently* it should be surfaced.
+These map onto the problem statement's advanced challenge in its own order — *what* is worth
+remembering, *when* a memory is relevant, and *how confidently* it should be surfaced.
 
-## Stack
+### The detail that makes it work
 
-React + Vite · FastAPI · SQLite + numpy · Claude `claude-opus-5` · Voyage AI embeddings
+`root_cause_category` is drawn from a **closed list of fifteen**, enforced through a JSON-schema
+`enum` and backed by a written glossary in the extraction prompt. Both halves are necessary: without
+the enum the model invents categories and every memory lands in its own bucket; without the glossary
+the *same* bug gets classified `async-lifecycle` on capture and `resource-leak` on probe, and
+structural matching silently stops working.
+
+---
+
+## Architecture
+
+```
+capture ──> fingerprint (LLM, enum-locked) ──> triage ──> SQLite ──> consolidator
+                                                 │           │
+                                            rejected         └──> Memcode (async write-through)
+                                          with a reason
+probe ────> fingerprint ──> hybrid score × confidence ──> nudge (bar + why)
+                                    ▲                         │
+                                    └──── confirm / reject ────┘
+```
+
+Everything on the critical path is local. The Memcode write-through is asynchronous and never
+awaited, so a slow ingest queue cannot stall a capture.
+
+| Layer | Choice |
+|---|---|
+| Interface | React + Vite |
+| Engine | FastAPI |
+| Reasoning | `gpt-4.1-mini` via the Memcode router (or Claude — the provider is swappable) |
+| Vectors | Local hashing vectorizer, Voyage AI behind the same function |
+| Storage | SQLite + numpy brute-force cosine |
+| Durable recall | Memcode Memory API v2 |
+
+Retrieval weights are **backend-dependent** (`dejavu/config.py` → `PROFILES`). A neural embedding
+scores a same-cause-different-wording pair around 0.6; the local lexical vectorizer scores that same
+pair near zero, because the two bugs genuinely share no words. A single weight profile across both
+would make cross-language recall impossible.
+
+---
 
 ## Running it
 
 ```bash
-cp .env.example .env      # add your two keys
+cp .env.example .env          # add your keys
 pip install -r dejavu/requirements.txt
+python load_seeds.py          # optional: populate with example memories
 uvicorn dejavu.main:app --reload
 ```
 
-Build reference and demo script: [BUILD-PLAN.md](BUILD-PLAN.md)
+```bash
+cd web && npm install && npm run dev
+```
+
+The engine serves on `:8000` with interactive docs at `/docs`; the interface on `:5173`.
+
+Only one key is strictly required — `MEMCODE_API_KEY` (or `ANTHROPIC_API_KEY`) for fingerprint
+extraction. Vectors fall back to the local backend, so the system runs with the network off.
+
+## Tests
+
+```bash
+python test_engine.py         # retrieval discrimination + decay, no API key needed
+python test_extract.py        # live fingerprint extraction and triage
+python verify_memcode.py      # Memcode connectivity and ingest latency
+```
+
+## API
+
+| Method | Path | |
+|---|---|---|
+| `GET` | `/health` | provider, vector backend, threshold, counts |
+| `POST` | `/memories` | capture → fingerprint → triage → store → maybe consolidate |
+| `GET` | `/memories` | list, with confidence decayed to now |
+| `PATCH` `DELETE` | `/memories/{id}` | edit, delete |
+| `POST` | `/probe` | the ambient hook — error in, scored hits with reasons out |
+| `POST` | `/memories/{id}/confirm` | reinforce: boost confidence, reset the decay clock |
+| `POST` | `/memories/{id}/reject` | weaken, archive if it drops through the floor |
+
+## Notes on the Memcode integration
+
+The published API docs disagree with the running service in two places, both handled in
+`dejavu/memcode.py`: keys carry the prefix `memory_` rather than the documented `mc_live_`, and
+search results arrive under `data.results` while the documented `data.memory_results` is always
+empty with a correct `total` beside it.

@@ -1,0 +1,77 @@
+[
+  {
+    "context": "Async scraper fanning out ~200 requests with asyncio.gather",
+    "error_text": "RuntimeError: Session is closed",
+    "resolution": "The `async with aiohttp.ClientSession()` block was exiting before the gathered tasks had awaited. Moved the session context manager so it wraps the gather call instead of being created inside the coroutine factory.",
+    "failed_attempts": [
+      "wrapped each task in try/except and retried",
+      "added asyncio.sleep(1) before closing"
+    ]
+  },
+  {
+    "context": "React dashboard fetching a list endpoint on mount",
+    "error_text": "TypeError: Cannot read properties of undefined (reading 'map')",
+    "resolution": "The API returns `{items: null}` when the result set is empty, not `{items: []}`. Guarded with `data.items ?? []` before mapping.",
+    "failed_attempts": ["added a loading spinner", "moved the fetch into useLayoutEffect"]
+  },
+  {
+    "context": "Node service calling three downstream APIs concurrently",
+    "error_text": "Error: socket hang up — write after end",
+    "resolution": "Promise.all was resolving after the HTTP agent had already been destroyed by an earlier timeout handler. Kept the agent alive for the lifetime of the request instead of tearing it down per-call.",
+    "failed_attempts": ["increased the timeout to 30s", "switched from axios to fetch"]
+  },
+  {
+    "context": "Go worker reading from a channel in a goroutine pool",
+    "error_text": "panic: send on closed channel",
+    "resolution": "The producer closed the channel while workers were still writing results back. Moved the close into the producer's defer, after a WaitGroup on all writers.",
+    "failed_attempts": ["added a mutex around the send", "recovered the panic and continued"]
+  },
+  {
+    "context": "nginx in front of the API container after a compose rewrite",
+    "error_text": "502 Bad Gateway — connect() failed (111: Connection refused) while connecting to upstream",
+    "resolution": "nginx.conf still pointed at port 8000 while the container had been switched to listen on 8080. Aligned the upstream block with the container's EXPOSE.",
+    "failed_attempts": ["restarted the container", "widened the healthcheck interval"]
+  },
+  {
+    "context": "CI pipeline that passed locally and failed on the runner",
+    "error_text": "ModuleNotFoundError: No module named 'app'",
+    "resolution": "Local runs had the repo root on PYTHONPATH via the editable install; CI did not. Added an explicit `pip install -e .` step rather than relying on the ambient path.",
+    "failed_attempts": ["added sys.path.append in conftest.py", "pinned the Python version"]
+  },
+  {
+    "context": "Upgrading a service from pydantic 1 to 2",
+    "error_text": "PydanticUserError: `__modify_schema__` is not supported in Pydantic v2",
+    "resolution": "Custom types were still using v1 schema hooks. Replaced with `__get_pydantic_core_schema__` and pinned the version explicitly in requirements so the jump could not happen silently again.",
+    "failed_attempts": ["downgraded then re-upgraded", "cleared the poetry cache"]
+  },
+  {
+    "context": "S3 upload from a Lambda that worked in staging",
+    "error_text": "AccessDenied: User is not authorized to perform s3:PutObject",
+    "resolution": "The execution role had s3:PutObject scoped to `bucket` but not `bucket/*`, so it could address the bucket and not the objects in it. Added the object ARN to the policy resource list.",
+    "failed_attempts": ["made the bucket public", "regenerated the access keys"]
+  },
+  {
+    "context": "Importing a customer CSV exported from Excel",
+    "error_text": "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xef in position 0",
+    "resolution": "Excel writes a UTF-8 BOM. Opened the file with `encoding='utf-8-sig'` instead of stripping bytes manually.",
+    "failed_attempts": ["opened with latin-1", "stripped the first three bytes by hand"]
+  },
+  {
+    "context": "Paginated results endpoint returning one row too few",
+    "error_text": "Last item of every page missing from the response",
+    "resolution": "Slice used `items[offset:offset + limit - 1]`. The upper bound of a Python slice is already exclusive, so the -1 dropped a row on every page.",
+    "failed_attempts": ["bumped the limit by one", "blamed the frontend"]
+  },
+  {
+    "context": "Editing a settings module late at night",
+    "error_text": "NameError: name 'Tru' is not defined",
+    "resolution": "Typo. Wrote Tru instead of True.",
+    "failed_attempts": []
+  },
+  {
+    "context": "Django queryset in a template loop",
+    "error_text": "Page took 14 seconds to render",
+    "resolution": "Each row triggered its own query for the related author. Added select_related('author') to the queryset — one join instead of N+1 round trips.",
+    "failed_attempts": ["added a template fragment cache", "increased gunicorn workers"]
+  }
+]
