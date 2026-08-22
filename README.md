@@ -90,9 +90,15 @@ awaited, so a slow ingest queue cannot stall a capture.
 | Storage | SQLite + numpy brute-force cosine |
 | Durable recall | Memcode Memory API v2 |
 
-Confidence **damps** relevance rather than gating it, scaling it between 0.55 and 1.0. Multiplying
+Confidence **damps** relevance rather than gating it, scaling it between 0.65 and 1.0. Multiplying
 outright was wrong: once memories aged, the product could no longer reach the surface threshold at
 all, so a 90-day-old memory that matched perfectly was silenced instead of merely quietened.
+
+The surface threshold is placed by measurement rather than taste. The score distribution is
+**bimodal**: against a seeded store, a root-cause match scores 0.37–0.50 while unrelated input
+scores below 0.05, with nothing in between. The cut sits at 0.30 — inside that empty gap, rather
+than at the edge of the signal cluster where a hundredth of a point would decide whether the system
+speaks. Measured across five identical probes the signal was stable at 0.374 and noise at 0.022.
 
 Retrieval weights are **backend-dependent** (`dejavu/config.py` → `PROFILES`). A neural embedding
 scores a same-cause-different-wording pair around 0.6; the local lexical vectorizer scores that same
