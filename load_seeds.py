@@ -59,9 +59,10 @@ def main() -> int:
             print(f"{i:2d}. rejected {fp['reusability']:.2f}  {fp['title'][:52]}")
             continue
 
-        # Spread the seeds across the last few months so the shelf shows a real
-        # spread of confidence rather than a wall of 1.00.
-        age_days = random.uniform(2, 70)
+        # Spread the seeds over about a month so the shelf shows a real range of
+        # confidence rather than a wall of 1.00 - but not so far back that decay
+        # leaves everything faded before the store has been used at all.
+        age_days = random.uniform(1, 34)
         stamp = time.time() - age_days * 86400
 
         store.add(Memory(

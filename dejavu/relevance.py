@@ -7,9 +7,10 @@ This module is the project. Everything else is plumbing around two ideas:
    same-cause-different-wording and false positives on different-cause-similar-
    wording; the structural terms fix both directions.
 
-2. Every score is gated by a confidence that decays on a 30-day half-life and
+2. Every score is damped by a confidence that decays on a 30-day half-life and
    recovers when the user confirms a memory helped. A memory that has not proved
-   itself in months cannot shout over one that has.
+   itself in months cannot shout over one that has - but it is not silenced
+   either, because an old memory that matches perfectly is still the right answer.
 """
 from __future__ import annotations
 
@@ -129,7 +130,11 @@ def relevance(query_fp: dict[str, Any], query_emb: np.ndarray,
     if sem >= 0.75 and not reasons:
         reasons.append("closely worded")
 
-    return Hit(memory=mem, score=base * conf, confidence=conf,
+    # Confidence dampens rather than annihilates - see CONFIDENCE_WEIGHT_FLOOR.
+    floor = config.CONFIDENCE_WEIGHT_FLOOR
+    damped = floor + (1.0 - floor) * conf
+
+    return Hit(memory=mem, score=base * damped, confidence=conf,
                semantic=sem, reasons=reasons)
 
 

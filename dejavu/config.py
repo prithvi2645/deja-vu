@@ -52,6 +52,14 @@ PROFILES = {
 
 KEEP_THRESHOLD = 0.35         # reusability below this -> not worth remembering
 
+# How much a memory's confidence is allowed to suppress its relevance.
+# Multiplying relevance by confidence outright was wrong: once memories aged, the
+# product could no longer reach the surface threshold at all, so a 90-day-old
+# memory that matched perfectly was silenced rather than merely quietened. Decay
+# should change how loudly a memory speaks, not whether it may speak. Confidence
+# now scales relevance between CONFIDENCE_WEIGHT_FLOOR and 1.0.
+CONFIDENCE_WEIGHT_FLOOR = 0.55
+
 # --- Confidence decay ----------------------------------------------------
 HALF_LIFE_DAYS = 30.0
 CONFIRM_BOOST = 0.20
