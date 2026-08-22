@@ -1,4 +1,4 @@
-# Mistake-Memo AI — Build Reference
+# Deja Vu — Build Reference
 
 ## 0. First 10 minutes
 - [ ] `ANTHROPIC_API_KEY` from console.anthropic.com  (NOT currently set)

@@ -1,8 +1,8 @@
-# Deja
+# Deja Vu
 
 **You've been here before. Now it tells you.**
 
-Deja is a memory layer for the mistakes you've already solved. It captures a bug, its context and its
+Deja Vu is a memory layer for the mistakes you've already solved. It captures a bug, its context and its
 fix; extracts a *structural fingerprint* of the underlying problem; and then — without being asked —
 surfaces the relevant memory the moment you hit something with the same shape.
 
@@ -19,7 +19,7 @@ That's the obvious build, and it breaks in two directions:
 - **False positives.** Two bugs with similar wording but different causes — `connection refused` from
   a wrong port vs. from a dead container — match strongly and wrongly.
 
-Cosine similarity models *text*. Deja models *problem structure*.
+Cosine similarity models *text*. Deja Vu models *problem structure*.
 
 ## How it works
 
@@ -44,8 +44,8 @@ React + Vite · FastAPI · SQLite + numpy · Claude `claude-opus-5` · Voyage AI
 
 ```bash
 cp .env.example .env      # add your two keys
-pip install -r deja/requirements.txt
-uvicorn deja.main:app --reload
+pip install -r dejavu/requirements.txt
+uvicorn dejavu.main:app --reload
 ```
 
 Build reference and demo script: [BUILD-PLAN.md](BUILD-PLAN.md)
