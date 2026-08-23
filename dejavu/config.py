@@ -45,8 +45,21 @@ PROFILES = {
         "surface_threshold": 0.62, "cluster_cohesion": 0.45,
     },
     "lexical": {
-        "semantic": 0.15, "root_cause": 0.42, "entities": 0.30, "domain": 0.13,
-        "surface_threshold": 0.40, "cluster_cohesion": 0.02,
+        # Root cause carries this profile on purpose. Across languages it is often
+        # the ONLY term that fires: a Python memory holds {aiohttp, clientsession}
+        # while a JavaScript query holds {promise.all, socket}, so entity overlap
+        # is zero and lexical similarity is near zero. If a same-root-cause match
+        # cannot clear the threshold on that term alone, the cross-language recall
+        # this system exists for does not work - so it is weighted to.
+        #
+        # The threshold sits at 0.30 because the score distribution here is
+        # bimodal, not continuous: measured against a seeded store, a root-cause
+        # match scores 0.37-0.50 while unrelated input scores below 0.05, with
+        # nothing in between. The cut belongs in that empty gap rather than at the
+        # edge of the signal cluster, where a hundredth of a point would decide
+        # whether the system speaks.
+        "semantic": 0.15, "root_cause": 0.50, "entities": 0.25, "domain": 0.10,
+        "surface_threshold": 0.30, "cluster_cohesion": 0.02,
     },
 }
 
@@ -57,8 +70,10 @@ KEEP_THRESHOLD = 0.35         # reusability below this -> not worth remembering
 # product could no longer reach the surface threshold at all, so a 90-day-old
 # memory that matched perfectly was silenced rather than merely quietened. Decay
 # should change how loudly a memory speaks, not whether it may speak. Confidence
-# now scales relevance between CONFIDENCE_WEIGHT_FLOOR and 1.0.
-CONFIDENCE_WEIGHT_FLOOR = 0.55
+# now scales relevance between CONFIDENCE_WEIGHT_FLOOR and 1.0. The floor is set
+# so that a same-root-cause match still clears the surface threshold after roughly
+# two half-lives, which is the point at which the old behaviour went silent.
+CONFIDENCE_WEIGHT_FLOOR = 0.65
 
 # --- Confidence decay ----------------------------------------------------
 HALF_LIFE_DAYS = 30.0

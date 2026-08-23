@@ -47,6 +47,7 @@ def _call_anthropic(system: str, user: str, schema: dict[str, Any]) -> dict[str,
     resp = _anthropic_client.messages.create(
         model=config.MODEL,
         max_tokens=8000,
+        temperature=0,
         system=system,
         output_config={"effort": "low",
                        "format": {"type": "json_schema", "schema": schema}},
@@ -66,6 +67,7 @@ def _call_memcode(system: str, user: str, schema: dict[str, Any]) -> dict[str, A
                  "Content-Type": "application/json"},
         json={
             "model": os.getenv("MEMCODE_MODEL", "gpt-4.1-mini"),
+            "temperature": 0,
             "messages": [{"role": "system", "content": system},
                          {"role": "user", "content": user}],
             "response_format": {

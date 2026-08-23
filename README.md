@@ -90,9 +90,25 @@ awaited, so a slow ingest queue cannot stall a capture.
 | Storage | SQLite + numpy brute-force cosine |
 | Durable recall | Memcode Memory API v2 |
 
-Confidence **damps** relevance rather than gating it, scaling it between 0.55 and 1.0. Multiplying
+Confidence **damps** relevance rather than gating it, scaling it between 0.65 and 1.0. Multiplying
 outright was wrong: once memories aged, the product could no longer reach the surface threshold at
 all, so a 90-day-old memory that matched perfectly was silenced instead of merely quietened.
+
+The surface threshold is placed by measurement rather than taste. The score distribution is
+**bimodal**: against a seeded store, a root-cause match scores 0.37–0.50 while unrelated input
+scores below 0.05, with nothing in between. The cut sits at 0.30 — inside that empty gap, rather
+than at the edge of the signal cluster where a hundredth of a point would decide whether the system
+speaks. Measured across five identical probes the signal was stable at 0.374 and noise at 0.022.
+
+### A known limit
+
+Classification is stable for inputs that sit squarely inside the vocabulary — async lifetimes, null
+handling, encoding, auth scope, build tooling — and reliably returns `other` for clear nonsense. It
+is **not** stable at the edges: a CSS-layout question was observed classifying as `other` on some
+runs and `config-drift` on others, against an identical engine and prompt. Root cause is weighted
+heavily, so a wrong one produces a confident match to an unrelated memory. Ambiguous failure modes
+with no good home in the fifteen categories are the weak spot, and widening the vocabulary is the
+fix rather than more prompt tuning.
 
 Retrieval weights are **backend-dependent** (`dejavu/config.py` → `PROFILES`). A neural embedding
 scores a same-cause-different-wording pair around 0.6; the local lexical vectorizer scores that same
@@ -107,9 +123,11 @@ Four screens, on top of the eight endpoints.
 
 **Workbench** is the default, and deliberately the one with no search button. A debounced probe
 fires as you type; if a stored memory matches closely enough, a nudge arrives on its own with a
-confidence bar and a line naming which fingerprint fields matched. Three one-click examples sit
+confidence bar and a line naming which fingerprint fields matched. Four one-click examples sit
 underneath for anyone who has not hit a bug in the last five minutes — they fill the box and
-nothing else, so the same extraction and scoring run as on typed input.
+nothing else, so the same extraction and scoring run as on typed input. The fourth is deliberately
+outside the store and should produce nothing: a memory that answers everything is not judging
+anything.
 
 **Capture** shows its working: after saving, the extracted fingerprint and the triage verdict
 appear, including when a memory is *refused* and why.
@@ -183,6 +201,20 @@ consolidation produced a cross-language pattern
 | `POST` | `/probe` | the ambient hook — error in, scored hits with reasons out |
 | `POST` | `/memories/{id}/confirm` | reinforce: boost confidence, reset the decay clock |
 | `POST` | `/memories/{id}/reject` | weaken, archive if it drops through the floor |
+| `POST` | `/debug/advance-time` | fast-forward the clock so a 30-day half-life can be observed |
+| `POST` | `/debug/restore` | undo the above: full confidence, nothing archived |
+
+## Operational notes
+
+`uvicorn --reload` runs its worker through `multiprocessing`, so a process matching only `uvicorn`
+is not the one holding the database. If `load_seeds.py` fails with `WinError 32`, an orphaned
+`python.exe` running `multiprocessing.spawn` still has `dejavu.db` open — stop that one too. The
+same orphan will keep serving stale configuration after an edit, which looks like a change that
+did not take effect.
+
+Fast-forwarding the clock is destructive in one direction: the sweep archives whatever falls
+through the confidence floor. `POST /debug/restore` puts it back, and the interface exposes it as a
+**restore** button that appears once the clock has been advanced.
 
 ## Notes on the Memcode integration
 

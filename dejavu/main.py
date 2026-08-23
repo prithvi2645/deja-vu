@@ -11,6 +11,7 @@ and fatal on a critical path.
 """
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from typing import Any
@@ -32,6 +33,7 @@ app.add_middleware(
     CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"],
 )
 
+log = logging.getLogger("dejavu")
 store = MemoryStore()
 _write_lock = threading.Lock()
 
@@ -72,15 +74,29 @@ def _view(m: Memory) -> dict[str, Any]:
     }
 
 
+# The write-through must never fail a capture, but swallowing errors silently
+# means a broken integration looks identical to a working one. Outcomes are
+# recorded here and surfaced on /health so the state is observable.
+_mirror_state: dict[str, Any] = {
+    "queued": 0, "failed": 0, "last_job": None, "last_error": None,
+}
+
+
 def _mirror(title: str, error_text: str, resolution: str,
             fingerprint: dict[str, Any]) -> None:
     """Best-effort write-through to Memcode. Never allowed to fail a capture."""
     if not memcode.available():
         return
     try:
-        memcode.ingest(title, error_text, resolution, fingerprint)
-    except Exception:
-        pass
+        job_id, _ = memcode.ingest(title, error_text, resolution, fingerprint)
+        _mirror_state["queued"] += 1
+        _mirror_state["last_job"] = job_id
+        _mirror_state["last_error"] = None
+        log.info("mirrored to memcode: %s", job_id)
+    except Exception as exc:                      # noqa: BLE001 - deliberately broad
+        _mirror_state["failed"] += 1
+        _mirror_state["last_error"] = f"{type(exc).__name__}: {exc}"
+        log.warning("memcode mirror failed: %s", _mirror_state["last_error"])
 
 
 # --- endpoints -----------------------------------------------------------
@@ -92,6 +108,7 @@ def health() -> dict[str, Any]:
         "llm_provider": llm.active_provider(),
         "embedding_backend": embeddings.backend(),
         "memcode": memcode.available(),
+        "memcode_mirror": dict(_mirror_state),
         "memories": len(store.all(include_archived=True)),
         "surface_threshold": config.PROFILES[embeddings.backend()]["surface_threshold"],
     }
@@ -204,6 +221,24 @@ def reject(memory_id: str) -> dict[str, Any]:
     return {"id": memory_id, "confidence_before": round(before, 3),
             "confidence_after": round(after, 3),
             "archived": after < config.ARCHIVE_FLOOR}
+
+
+@app.post("/debug/restore")
+def restore() -> dict[str, Any]:
+    """Development utility: undo the effects of fast-forwarding the clock.
+
+    `/debug/advance-time` is one-way — it ages memories and the sweep archives
+    whatever falls through the floor. Without this, the only way back is to drop
+    the database and re-seed from a terminal, which is a poor place to find
+    yourself mid-conversation. Restores full confidence and un-archives.
+    """
+    now = time.time()
+    restored = 0
+    for m in store.all(include_archived=True):
+        store.update(m.id, confidence=1.0, reinforced_at=now, archived=0)
+        restored += 1
+    return {"restored": restored,
+            "memories": [_view(m) for m in store.all(include_archived=True)]}
 
 
 @app.post("/debug/advance-time")
