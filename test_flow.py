@@ -29,6 +29,12 @@ def head(n: int, title: str) -> None:
     print(f"\n{n}. {title}\n{'-' * 66}")
 
 
+# This suite advances the clock, so without putting it back each run would leave
+# the store older than the last one found it - after a few passes everything is
+# archived and the assertions fail for reasons that have nothing to do with the
+# code. Restore at both ends so the test is idempotent and leaves a usable store.
+C.post("/debug/restore")
+
 # --- 1 ---------------------------------------------------------------
 head(1, "engine is up and reports its configuration")
 h = C.get("/health").json()
