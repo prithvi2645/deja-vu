@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api.js";
+import Home from "./screens/Home.jsx";
 import Workbench from "./screens/Workbench.jsx";
 import Capture from "./screens/Capture.jsx";
 import Shelf from "./screens/Shelf.jsx";
 import Constellation from "./screens/Constellation.jsx";
 
 const TABS = [
+  ["home", "Home"],
   ["workbench", "Workbench"],
   ["capture", "Capture"],
   ["shelf", "Memory shelf"],
@@ -13,7 +15,7 @@ const TABS = [
 ];
 
 export default function App() {
-  const [tab, setTab] = useState("workbench");
+  const [tab, setTab] = useState("home");
   const [health, setHealth] = useState(null);
   const [memories, setMemories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -92,6 +94,7 @@ export default function App() {
       </header>
 
       <div className="page">
+        {tab === "home" && <Home onNavigate={setTab} />}
         {tab === "workbench" && <Workbench onChanged={refresh} />}
         {tab === "capture" && <Capture onChanged={refresh} />}
         {tab === "shelf" && (
