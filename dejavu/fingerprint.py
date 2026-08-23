@@ -90,18 +90,27 @@ different languages and different wordings - that is the whole point of the fiel
   state-mutation         shared or captured state changed underneath the reader.
   type-coercion          a value silently became another type.
   null-undefined-handling  a missing/absent value was dereferenced or iterated.
-  config-drift           config disagrees with reality: a port, host, path, or flag
-                         points somewhere the code does not actually live. Connection
-                         refused, 404 on a known route, and 502 from a gateway usually
-                         land here.
+  config-drift           DEPLOYMENT or ENVIRONMENT configuration disagrees with
+                         reality: a port, host, path, env var, or service flag points
+                         somewhere the code does not actually live. Connection refused,
+                         404 on a known route, and 502 from a gateway usually land here.
+                         Not for language- or framework-level settings, and never for
+                         CSS or layout properties - a style rule behaving unexpectedly
+                         is not configuration drift.
   env-mismatch           works in one environment, not another.
   dependency-version     behaviour changed with a library or runtime version.
   auth-scope             credentials present but insufficient, expired, or wrong audience.
   off-by-one             boundary or index arithmetic.
   encoding-serialization encoding, escaping, or (de)serialization mismatch.
   api-contract-mismatch  caller and callee disagree on shape, field, or status.
-  build-toolchain        compilation, bundling, packaging, or path resolution.
-  other                  genuinely none of the above. Prefer a real category over this."""
+  build-toolchain        compilation, bundling, packaging, or path resolution. Also
+                         container image builds - Dockerfile layer ordering, cache
+                         invalidation, and build context size all land here, not in
+                         config-drift.
+  other                  none of the above. Reach for this whenever the fit is poor -
+                         a forced category is worse than an honest "other", because
+                         root cause is weighted heavily in retrieval and a wrong one
+                         manufactures confident matches to unrelated memories."""
 
 _SYSTEM = """You extract structural fingerprints of software mistakes for a memory system.
 

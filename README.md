@@ -100,6 +100,16 @@ scores below 0.05, with nothing in between. The cut sits at 0.30 — inside that
 than at the edge of the signal cluster where a hundredth of a point would decide whether the system
 speaks. Measured across five identical probes the signal was stable at 0.374 and noise at 0.022.
 
+### A known limit
+
+Classification is stable for inputs that sit squarely inside the vocabulary — async lifetimes, null
+handling, encoding, auth scope, build tooling — and reliably returns `other` for clear nonsense. It
+is **not** stable at the edges: a CSS-layout question was observed classifying as `other` on some
+runs and `config-drift` on others, against an identical engine and prompt. Root cause is weighted
+heavily, so a wrong one produces a confident match to an unrelated memory. Ambiguous failure modes
+with no good home in the fifteen categories are the weak spot, and widening the vocabulary is the
+fix rather than more prompt tuning.
+
 Retrieval weights are **backend-dependent** (`dejavu/config.py` → `PROFILES`). A neural embedding
 scores a same-cause-different-wording pair around 0.6; the local lexical vectorizer scores that same
 pair near zero, because the two bugs genuinely share no words. A single weight profile across both
@@ -113,9 +123,11 @@ Four screens, on top of the eight endpoints.
 
 **Workbench** is the default, and deliberately the one with no search button. A debounced probe
 fires as you type; if a stored memory matches closely enough, a nudge arrives on its own with a
-confidence bar and a line naming which fingerprint fields matched. Three one-click examples sit
+confidence bar and a line naming which fingerprint fields matched. Four one-click examples sit
 underneath for anyone who has not hit a bug in the last five minutes — they fill the box and
-nothing else, so the same extraction and scoring run as on typed input.
+nothing else, so the same extraction and scoring run as on typed input. The fourth is deliberately
+outside the store and should produce nothing: a memory that answers everything is not judging
+anything.
 
 **Capture** shows its working: after saving, the extracted fingerprint and the triage verdict
 appear, including when a memory is *refused* and why.

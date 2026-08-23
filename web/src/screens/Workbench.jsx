@@ -33,6 +33,12 @@ const EXAMPLES = [
       "Reading a spreadsheet export and python throws a decode error on the very " +
       "first character.",
   },
+  {
+    label: "Something it has never seen",
+    hint: "should stay quiet — a memory that answers everything is not judging anything",
+    text:
+      "My Docker build takes eleven minutes because every layer reinvalidates.",
+  },
 ];
 
 // The default screen, and deliberately the one without a search button.

@@ -82,8 +82,38 @@ noise = C.post("/probe", json={
 check("nothing surfaced for noise", len(noise["hits"]) == 0,
       f"{len(noise['hits'])} hits")
 
+# --- 4b --------------------------------------------------------------
+head(5, "each root cause is read correctly and only matches what it should")
+# Every one of these was a real misclassification at some point: a CSS layout bug
+# read as config-drift, a Docker layer-cache problem read as config-drift, a 502
+# read as async-lifecycle. Each produced a confident match to an unrelated memory,
+# which is precisely the false-positive failure this system claims to avoid.
+# Note: a CSS-layout input was tried here and dropped. It classifies as `other`
+# on some runs and `config-drift` on others against the identical engine and
+# prompt, so asserting on it would make this suite intermittently red. That
+# instability is real and documented in the README rather than hidden.
+TAXONOMY = [
+    ("The regex is matching greedily and swallowing the closing tag.",
+     "other", False),
+    ("My Docker build takes eleven minutes because every layer reinvalidates.",
+     "build-toolchain", False),
+    ("Getting 502 from the gateway. Upstream says connection refused even though "
+     "the container is definitely running.", "config-drift", True),
+    ("Unhandled rejection: write after end. Promise.all settled but the socket had "
+     "already been torn down by the timeout handler.", "async-lifecycle", True),
+]
+for text, expect_cause, expect_hit in TAXONOMY:
+    d = C.post("/probe", json={"text": text}).json()
+    cause = d["fingerprint"]["root_cause_category"]
+    got_hit = len(d["hits"]) > 0
+    check(f"{expect_cause:24s} classified correctly", cause == expect_cause,
+          f"got {cause}")
+    check(f"{expect_cause:24s} {'matches' if expect_hit else 'stays quiet'}",
+          got_hit == expect_hit)
+
+
 # --- 5 ---------------------------------------------------------------
-head(5, "confirming a memory reinforces it")
+head(6, "confirming a memory reinforces it")
 mid = kept["memory"]["id"]
 C.post(f"/memories/{mid}/reject")           # knock it down first
 before = C.post(f"/memories/{mid}/confirm").json()
@@ -92,7 +122,7 @@ check("confirm raises confidence",
       f"{before['confidence_before']} -> {before['confidence_after']}")
 
 # --- 6 ---------------------------------------------------------------
-head(6, "decay fades memories, and a strong match still surfaces afterwards")
+head(7, "decay fades memories, and a strong match still surfaces afterwards")
 aged = C.post("/debug/advance-time?days=60").json()
 confs = [m["confidence"] for m in aged["memories"] if not m["archived"]]
 print(f"  archived by the sweep: {len(aged['archived'])}")
@@ -109,7 +139,7 @@ if after["hits"]:
           f"{after['hits'][0]['confidence']:.2f}")
 
 # --- 7 ---------------------------------------------------------------
-head(7, "consolidation produced a cross-language pattern")
+head(8, "consolidation produced a cross-language pattern")
 mems = C.get("/memories?include_archived=true").json()["memories"]
 patterns = [m for m in mems if m["kind"] == "pattern"]
 check("at least one pattern exists", len(patterns) > 0)
@@ -121,7 +151,7 @@ for p in patterns:
     check("pattern spans more than one language", len(langs) > 1, str(langs))
 
 # --- 8 ---------------------------------------------------------------
-head(8, "edit and delete work")
+head(9, "edit and delete work")
 C.patch(f"/memories/{mid}", json={"title": "renamed by the flow test"})
 renamed = C.get("/memories?include_archived=true").json()["memories"]
 check("edit persisted",
