@@ -13,3 +13,6 @@ dist/
 # Internal working docs - not for the public repo
 BUILD-PLAN.md
 Deja-Vu-Briefing.docx
+
+# scratch probes
+_*.py
