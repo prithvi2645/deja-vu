@@ -13,11 +13,13 @@ from __future__ import annotations
 
 import logging
 import threading
+from pathlib import Path
 import time
 from typing import Any
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import config, consolidate, embeddings, memcode, relevance
@@ -32,6 +34,17 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"],
 )
+
+# The interface calls the engine under /api (Vite proxies and strips it in development).
+# Accepting the prefix here as well lets one process serve both, which is what the
+# Docker image does.
+@app.middleware("http")
+async def _accept_api_prefix(request, call_next):
+    path = request.scope["path"]
+    if path.startswith("/api/"):
+        request.scope["path"] = path[4:]
+    return await call_next(request)
+
 
 log = logging.getLogger("dejavu")
 store = MemoryStore()
@@ -99,16 +112,26 @@ def _mirror(title: str, error_text: str, resolution: str,
         log.warning("memcode mirror failed: %s", _mirror_state["last_error"])
 
 
+def _debug_only() -> None:
+    if not config.DEBUG_ENDPOINTS:
+        raise HTTPException(404, "Debug endpoints are disabled (DEJAVU_DEBUG=0).")
+
+
 # --- endpoints -----------------------------------------------------------
 @app.get("/health")
 def health() -> dict[str, Any]:
     from . import llm
+    try:
+        provider = llm.active_provider()
+    except RuntimeError:          # no credentials: report it, don't crash the health check
+        provider = None
     return {
         "ok": True,
-        "llm_provider": llm.active_provider(),
+        "llm_provider": provider,
         "embedding_backend": embeddings.backend(),
         "memcode": memcode.available(),
         "memcode_mirror": dict(_mirror_state),
+        "debug_endpoints": config.DEBUG_ENDPOINTS,
         "memories": len(store.all(include_archived=True)),
         "surface_threshold": config.PROFILES[embeddings.backend()]["surface_threshold"],
     }
@@ -223,7 +246,7 @@ def reject(memory_id: str) -> dict[str, Any]:
             "archived": after < config.ARCHIVE_FLOOR}
 
 
-@app.post("/debug/restore")
+@app.post("/debug/restore", dependencies=[Depends(_debug_only)])
 def restore() -> dict[str, Any]:
     """Development utility: undo the effects of fast-forwarding the clock.
 
@@ -241,10 +264,17 @@ def restore() -> dict[str, Any]:
             "memories": [_view(m) for m in store.all(include_archived=True)]}
 
 
-@app.post("/debug/advance-time")
+@app.post("/debug/advance-time", dependencies=[Depends(_debug_only)])
 def advance_time(days: float = 45.0) -> dict[str, Any]:
     """Development utility: age every memory so decay and archiving can be observed."""
     store.shift_time(days)
     archived = relevance.sweep_archive(store)
     return {"advanced_days": days, "archived": archived,
             "memories": [_view(m) for m in store.all(include_archived=True)]}
+
+
+# --- built interface (present in the Docker image, absent in development) ---
+# Mounted last so every API route above wins over the catch-all static handler.
+_DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
+if _DIST.is_dir():
+    app.mount("/", StaticFiles(directory=_DIST, html=True), name="web")
