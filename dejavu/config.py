@@ -13,7 +13,13 @@ MODEL = "claude-opus-5"
 EMBED_MODEL = "voyage-3.5-lite"
 EMBED_DIM = 1024
 
-DB_PATH = Path(__file__).resolve().parent.parent / "dejavu.db"
+# DEJAVU_DB lets a container keep its database on a mounted volume and lets tests
+# use a throwaway file instead of the developer's real memories.
+DB_PATH = Path(os.getenv("DEJAVU_DB") or Path(__file__).resolve().parent.parent / "dejavu.db")
+
+# /debug/* can age every memory and un-archive them all. Handy for a demo, wrong for a
+# shared deployment, so it can be switched off with DEJAVU_DEBUG=0.
+DEBUG_ENDPOINTS = os.getenv("DEJAVU_DEBUG", "1") != "0"
 
 # --- Closed vocabularies -------------------------------------------------
 # These MUST stay closed. If the model is allowed to invent categories, every

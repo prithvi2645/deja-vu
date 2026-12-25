@@ -30,8 +30,8 @@ Cosine similarity models **text**. Deja Vu models **problem structure**.
 
 ```
 TEST 1  structural match vs. closer-worded decoy
-  async-python   score=0.587  cosine=0.600  ['same root cause: async-lifecycle', 'shared: gather']
-  config-decoy   score=0.349  cosine=0.775  ['closely worded']
+  async-python   score=0.673  cosine=0.600  ['same root cause: async-lifecycle', 'shared: gather']
+  config-decoy   score=0.116  cosine=0.775  ['closely worded']
 
   the decoy has the HIGHER raw cosine (0.775) and still loses.
 ```
@@ -160,11 +160,41 @@ The engine serves on `:8000` with interactive docs at `/docs`; the interface on 
 Only one key is strictly required — `MEMCODE_API_KEY` (or `ANTHROPIC_API_KEY`) for fingerprint
 extraction. Vectors fall back to the local backend, so the system runs with the network off.
 
+## In the terminal
+
+The nudge can arrive where the failure happens. `dejavu_cli.py` is standard-library only:
+
+```bash
+python dejavu_cli.py watch -- pytest -x            # runs your command; if it fails, checks the error against your memories
+python dejavu_cli.py probe "KeyError: 'user'"      # ask about a problem directly (or pipe it in)
+python dejavu_cli.py capture --error "..." --fix "..." --tried "what did not work"
+```
+
+`watch` reads both output streams (the command sees pipes, so it may drop colour). It passes the wrapped command's exit code straight through, and never blocks or breaks it:
+if the engine is down it says so in one line and carries on. `DEJAVU_URL` points it at another engine.
+
+## Docker
+
+```bash
+cp .env.example .env && docker compose up --build      # interface and engine on http://localhost:8000
+```
+
+One image builds the interface and serves it together with the engine; memories persist in a
+volume. The API has no login, so the compose file publishes it on this machine only and turns the `/debug/*` time-machine endpoints off, since they can age or
+un-archive every memory. Set `DEJAVU_DEBUG=1` for a demo.
+
+| Variable | Default | Effect |
+|---|---|---|
+| `DEJAVU_DB` | `./dejavu.db` | database location (a mounted volume in Docker, a temp file in tests) |
+| `DEJAVU_DEBUG` | `1` | `0` removes `/debug/advance-time` and `/debug/restore` |
+
 ## Tests
 
 ```bash
+pip install -r requirements-dev.txt
+python -m pytest tests        # 21 offline tests: the HTTP API, consolidation, decay, the terminal client
 python test_engine.py         # retrieval discrimination + decay, no API key needed
-python test_extract.py        # live fingerprint extraction and triage
+python test_extract.py        # live fingerprint extraction and triage (needs a key)
 python test_flow.py           # end-to-end walk against a running engine
 python verify_memcode.py      # Memcode connectivity and ingest latency
 ```
