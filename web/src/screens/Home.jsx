@@ -62,15 +62,15 @@ export default function Home({ onNavigate }) {
         <div className="pillar">
           <span className="label">Structure, not wording</span>
           <p>
-            A cosine-similarity search misses this pair entirely &mdash; they share almost no
-            text. Deja Vu matches on root cause, entities and domain instead.
+            These two share almost no wording, so a plain text-similarity search can miss the
+            link. Deja Vu matches on root cause, entities and domain instead.
           </p>
         </div>
         <div className="pillar">
           <span className="label">Confidence decay</span>
           <p>
             Memories fade on a 30-day half-life and strengthen when confirmed, so stale advice
-            quietens instead of going stale-silent.
+            quietens.
           </p>
         </div>
         <div className="pillar">

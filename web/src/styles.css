@@ -621,7 +621,6 @@ textarea.probe:focus { border-color: var(--accent-dim); }
 }
 @media (max-width: 760px) {
   .recall-demo { grid-template-columns: 1fr; justify-items: center; }
-  .recall-arc-wrap { transform: rotate(90deg); margin: -6px 0; }
 }
 
 .recall-card {
@@ -701,6 +700,14 @@ textarea.probe:focus { border-color: var(--accent-dim); }
 }
 .pillar .label { margin-bottom: 9px; }
 .pillar p { margin: 0; font-size: 13px; color: var(--ink-soft); line-height: 1.55; }
+
+/* narrow screens: cards stack, so turn only the arc (the label stays upright) and
+   give it a square box, so the turned path fits between the cards */
+@media (max-width: 760px) {
+  .recall-arc-wrap { height: 200px; }
+  .recall-arc { position: absolute; left: 0; top: 55px; height: 90px; transform: rotate(90deg); }
+  .recall-match { left: 72%; bottom: 93px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .recall-card.then, .recall-card.now, .recall-match { animation: none; }
