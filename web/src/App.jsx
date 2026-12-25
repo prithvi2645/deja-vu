@@ -90,12 +90,14 @@ export default function App() {
             <>
               <span>
                 <i className="dot up" />
-                {health.llm_provider} · {health.embedding_backend}
+                {health.llm_provider ?? "no LLM key"} · {health.embedding_backend}
               </span>
               <span>{health.memories} memories</span>
-              <button className="timebtn" onClick={advance} disabled={advancing}>
-                {advancing ? "working…" : "advance 45 days"}
-              </button>
+              {health.debug_endpoints && (
+                <button className="timebtn" onClick={advance} disabled={advancing}>
+                  {advancing ? "working…" : "advance 45 days"}
+                </button>
+              )}
               {aged && (
                 <button className="timebtn" onClick={restore} disabled={advancing}>
                   restore
