@@ -1,5 +1,5 @@
 """HTTP-level behaviour of the engine, with a deterministic stand-in for the LLM."""
-from dejavu import config, main
+from dejavu import config, llm, main
 
 PY_ASYNC = "python asyncio gather: aiohttp ClientSession is closed after shutdown"
 JS_ASYNC = "javascript Promise.all rejects after the socket is closed at shutdown"
@@ -29,6 +29,15 @@ def test_capture_list_edit_delete_roundtrip(client, seed):
     assert client.delete(f"/memories/{mem['id']}").json()["deleted"] == mem["id"]
     assert client.delete(f"/memories/{mem['id']}").status_code == 404
     assert client.patch(f"/memories/{mem['id']}", json={"title": "x"}).status_code == 404
+
+
+def test_missing_llm_key_is_explained(client, monkeypatch):
+    def no_key(*args, **kwargs):
+        raise llm.NoCredentials("No LLM credentials found.")
+    monkeypatch.setattr(main, "extract", no_key)
+    monkeypatch.setattr(main, "probe_fingerprint", no_key)
+    for r in (client.post("/memories", json={"error_text": PY_ASYNC}), client.post("/probe", json={"text": PY_ASYNC})):
+        assert r.status_code == 503 and "credentials" in r.json()["detail"]
 
 
 def test_probe_ignores_text_too_short_to_fingerprint(client):

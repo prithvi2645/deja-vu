@@ -1,8 +1,10 @@
 """The terminal client against a real engine running in a background thread."""
+import io
 import socket
 import sys
 import threading
 import time
+import urllib.error
 
 import pytest
 import uvicorn
@@ -52,6 +54,35 @@ def test_watch_survives_an_unreachable_engine(monkeypatch, capsys):
     code = dejavu_cli.main(["watch", "--", sys.executable, "-c",
                             "import sys; print('some long enough failure text', file=sys.stderr); sys.exit(5)"])
     assert code == 5 and "not reachable" in capsys.readouterr().err
+
+
+def test_watch_reads_failures_printed_on_stdout(monkeypatch, capsys):
+    asked = []
+    monkeypatch.setattr(dejavu_cli, "_ask", asked.append)
+    code = dejavu_cli.main(["watch", "--", sys.executable, "-c",
+                            "print('AssertionError: expected 3 got 4'); raise SystemExit(1)"])
+    assert code == 1
+    assert "expected 3 got 4" in asked[0]
+    assert "expected 3 got 4" in capsys.readouterr().out, "output must still reach the terminal"
+
+
+def test_watch_resolves_launchers_on_the_path(monkeypatch, tmp_path, capfd):
+    name = "launcher.cmd" if sys.platform == "win32" else "launcher"
+    script = tmp_path / name
+    script.write_text("@echo launched\n" if sys.platform == "win32" else "#!/bin/sh\necho launched\n")
+    script.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=__import__("os").pathsep)
+    assert dejavu_cli.main(["watch", "--", "launcher"]) == 0
+    assert "launched" in capfd.readouterr().out
+
+
+def test_capture_reports_a_server_error_as_one(monkeypatch, capsys):
+    def boom(*args, **kwargs):
+        raise urllib.error.HTTPError("u", 500, "Internal Server Error", {}, io.BytesIO(b"it broke"))
+    monkeypatch.setattr(dejavu_cli, "_post", boom)
+    assert dejavu_cli.main(["capture", "--error", "some long enough failure text"]) == 2
+    err = capsys.readouterr().err
+    assert "engine error 500: it broke" in err and "not reachable" not in err
 
 
 def test_watch_reports_a_missing_command(capsys):

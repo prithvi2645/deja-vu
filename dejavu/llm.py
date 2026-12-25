@@ -21,6 +21,10 @@ import httpx
 from . import config
 
 
+class NoCredentials(RuntimeError):
+    """No LLM key is configured."""
+
+
 def active_provider() -> str:
     explicit = os.getenv("LLM_PROVIDER", "").strip().lower()
     if explicit in ("anthropic", "memcode"):
@@ -29,7 +33,7 @@ def active_provider() -> str:
         return "anthropic"
     if os.getenv("MEMCODE_API_KEY"):
         return "memcode"
-    raise RuntimeError(
+    raise NoCredentials(
         "No LLM credentials found. Set ANTHROPIC_API_KEY or MEMCODE_API_KEY in .env"
     )
 

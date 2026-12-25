@@ -1,7 +1,7 @@
 services:
   dejavu:
     build: .
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]   # this machine only: the API has no login
     env_file: [.env]            # copy .env.example to .env and add your keys
     environment:
       DEJAVU_DEBUG: "0"         # no time-machine endpoints on a shared deployment; set to 1 for a demo

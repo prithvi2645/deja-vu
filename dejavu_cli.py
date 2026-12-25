@@ -13,14 +13,17 @@ from __future__ import annotations
 import argparse
 import collections
 import json
+import locale
 import os
+import shutil
 import subprocess
 import sys
+import threading
 import urllib.error
 import urllib.request
 
 URL = os.getenv("DEJAVU_URL", "http://127.0.0.1:8000").rstrip("/")
-TAIL_LINES = 60          # how much of a failing command's stderr is treated as "the error"
+TAIL_LINES = 60          # how much of a failing command's output is treated as "the error"
 
 
 def _post(path: str, payload: dict, timeout: float = 60.0) -> dict:
@@ -74,23 +77,46 @@ def cmd_probe(args) -> int:
     return 0
 
 
+def _tee(pipe, out, tail) -> None:
+    """Show a child stream as it arrives and keep its last lines."""
+    encoding = locale.getpreferredencoding(False)
+    raw = getattr(out, "buffer", None)
+    partial = b""
+    for chunk in iter(lambda: pipe.read1(4096), b""):    # read1: prompts without a newline still show
+        if raw is not None:
+            out.flush()
+            raw.write(chunk)
+            raw.flush()
+        else:
+            out.write(chunk.decode(encoding, "replace"))
+        *lines, partial = (partial + chunk).split(b"\n")
+        tail.extend(line.decode(encoding, "replace").rstrip("\r") for line in lines)
+        partial = partial[-4096:]
+    if partial:
+        tail.append(partial.decode(encoding, "replace"))
+
+
 def cmd_watch(args) -> int:
     cmd = args.command[1:] if args.command and args.command[0] == "--" else args.command
     if not cmd:
         print("usage: dejavu_cli.py watch -- <command> [args...]", file=sys.stderr)
         return 2
+    # which() applies PATHEXT, so npm, npx and other .cmd launchers work on Windows
+    exe = shutil.which(cmd[0]) or cmd[0]
     try:
-        proc = subprocess.Popen(cmd, stderr=subprocess.PIPE, text=True, errors="replace")
+        proc = subprocess.Popen([exe, *cmd[1:]], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     except FileNotFoundError:
         print(f"[deja vu] command not found: {cmd[0]}", file=sys.stderr)
         return 127
     tail: collections.deque[str] = collections.deque(maxlen=TAIL_LINES)
-    for line in proc.stderr:                 # tee: show it live, keep the tail
-        sys.stderr.write(line)
-        tail.append(line)
+    # both streams: pytest and many other tools report failures on stdout
+    out_reader = threading.Thread(target=_tee, args=(proc.stdout, sys.stdout, tail))
+    out_reader.start()
+    _tee(proc.stderr, sys.stderr, tail)
+    out_reader.join()
     code = proc.wait()
     if code != 0:
-        text = "".join(tail).strip()
+        text = "\n".join(tail).strip()
         if len(text) >= 12:
             res = _ask(text)
             if res is not None and not res.get("reason"):
@@ -103,11 +129,11 @@ def cmd_capture(args) -> int:
             "resolution": args.fix or "", "failed_attempts": args.tried or []}
     try:
         res = _post("/memories", body)
+    except urllib.error.HTTPError as e:      # before URLError, which is its parent class
+        print(f"[deja vu] engine error {e.code}: {e.read().decode(errors='replace')[:200]}", file=sys.stderr)
+        return 2
     except (urllib.error.URLError, OSError) as e:
         print(f"[deja vu] engine not reachable at {URL} ({getattr(e, 'reason', e)})", file=sys.stderr)
-        return 2
-    except urllib.error.HTTPError as e:
-        print(f"[deja vu] {e.code}: {e.read().decode(errors='replace')[:200]}", file=sys.stderr)
         return 2
     if res.get("kept"):
         print(f"[deja vu] remembered: {res['memory']['title']}")

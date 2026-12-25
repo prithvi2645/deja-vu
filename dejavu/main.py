@@ -19,10 +19,11 @@ from typing import Any
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, consolidate, embeddings, memcode, relevance
+from . import config, consolidate, embeddings, llm, memcode, relevance
 from .fingerprint import extract, probe_fingerprint
 from .store import Memory, MemoryStore
 
@@ -44,6 +45,11 @@ async def _accept_api_prefix(request, call_next):
     if path.startswith("/api/"):
         request.scope["path"] = path[4:]
     return await call_next(request)
+
+
+@app.exception_handler(llm.NoCredentials)
+async def _no_credentials(request, exc):
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
 
 
 log = logging.getLogger("dejavu")
@@ -120,7 +126,6 @@ def _debug_only() -> None:
 # --- endpoints -----------------------------------------------------------
 @app.get("/health")
 def health() -> dict[str, Any]:
-    from . import llm
     try:
         provider = llm.active_provider()
     except RuntimeError:          # no credentials: report it, don't crash the health check
